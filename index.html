@@ -1,0 +1,2111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ASCII Studio — DevilRexxx</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --bg-pitch: #000000;
+      --dock-bg: rgba(14, 15, 20, 0.76);
+      --panel-bg: rgba(11, 12, 18, 0.90);
+      --border-subtle: rgba(255, 255, 255, 0.13);
+      --text-main: #f4f6fa;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.22);
+      --danger: #ef4444;
+      --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #mainCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      background: #000000;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top-left floating Home button (only visible when Image or Video is loaded) */
+    .home-fab {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top, 16px));
+      left: 16px;
+      z-index: 30;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--dock-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78);
+      transition: background 0.16s ease, transform 0.12s ease;
+    }
+
+    .home-fab:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .home-fab:active {
+      transform: scale(0.94);
+    }
+
+    /* Recording indicator */
+    .rec-badge {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top, 16px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(220, 38, 38, 0.92);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.75);
+      pointer-events: none;
+    }
+
+    .rec-badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffffff;
+      animation: pulseDot 1s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.75); }
+    }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      top: max(58px, calc(env(safe-area-inset-top, 16px) + 44px));
+      left: 50%;
+      transform: translate(-50%, -10px);
+      z-index: 35;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(14, 16, 24, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #f4f6fa;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Floating glassmorphic bottom dock */
+    .control-bar {
+      position: fixed;
+      bottom: max(16px, env(safe-area-inset-bottom, 16px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 999px;
+      background: var(--dock-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.88);
+      max-width: calc(100vw - 16px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .control-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .dock-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.16s ease, transform 0.12s ease, opacity 0.16s ease;
+    }
+
+    .dock-btn:active {
+      transform: scale(0.94);
+    }
+
+    .dock-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .dock-btn.primary {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+    }
+
+    .dock-btn.primary:hover {
+      background: #e2e8f0;
+    }
+
+    .dock-btn.icon-only {
+      width: 38px;
+      padding: 0;
+    }
+
+    .dock-btn.subtle {
+      opacity: 0.42;
+    }
+
+    .dock-btn.rec-btn {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.42);
+      color: #fca5a5;
+    }
+
+    .dock-btn.rec-btn.recording {
+      background: #ef4444;
+      border-color: #ef4444;
+      color: #ffffff;
+    }
+
+    .rec-dot-sm {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+
+    .dock-btn.rec-btn.recording .rec-dot-sm {
+      background: #ffffff;
+      animation: pulseDot 1s ease-in-out infinite;
+    }
+
+    @media (max-width: 520px) {
+      .dock-btn {
+        height: 36px;
+        padding: 0 9px;
+        font-size: 11px;
+        gap: 4px;
+      }
+      .dock-btn.icon-only {
+        width: 36px;
+      }
+    }
+
+    /* Floating dark glassmorphic Settings popover */
+    .settings-popover {
+      position: fixed;
+      bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + 64px);
+      left: 50%;
+      transform: translateX(-50%) translateY(14px) scale(0.97);
+      z-index: 40;
+      width: min(calc(100vw - 24px), 380px);
+      max-height: min(68vh, 520px);
+      border-radius: 20px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.92);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .settings-popover.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    .popover-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      flex-shrink: 0;
+    }
+
+    .popover-title {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.2px;
+    }
+
+    .close-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      font-size: 17px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .popover-body {
+      padding: 14px 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      font-size: 12px;
+    }
+
+    .popover-body::-webkit-scrollbar {
+      display: none;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .control-label {
+      color: #d8dee9;
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+
+    .control-val {
+      font-family: var(--font-mono);
+      color: #7dd3fc;
+      font-size: 11px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .chip-btn {
+      padding: 8px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .chip-btn.selected {
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.8);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.7);
+    }
+
+    .toggles-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 11px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .toggle-label {
+      color: #e2e8f0;
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+
+    .switch {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      transition: background 0.2s ease;
+      flex-shrink: 0;
+      padding: 0;
+    }
+
+    .switch.on {
+      background: #38bdf8;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+    }
+
+    .switch.on::after {
+      transform: translateX(16px);
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-Bleed Pitch-Black Canvas -->
+  <canvas id="mainCanvas"></canvas>
+
+  <!-- Top-Left Home Button (Only visible when Image or Video is loaded) -->
+  <button id="homeFab" class="home-fab hidden" title="Back to Home Screen">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+      <polyline points="9 22 9 12 15 12 15 22"></polyline>
+    </svg>
+    <span>Home</span>
+  </button>
+
+  <!-- Hidden Media Inputs -->
+  <video id="sourceVideo" playsinline loop muted crossorigin="anonymous" class="hidden"></video>
+  <input type="file" id="imageInput" accept="image/*" class="hidden" />
+  <input type="file" id="videoInput" accept="video/*" class="hidden" />
+
+  <!-- Recording Indicator -->
+  <div id="recBadge" class="rec-badge hidden">
+    <span class="dot"></span>
+    <span>REC</span>
+    <span id="recTimer" style="font-family: var(--font-mono);">00:00</span>
+  </div>
+
+  <!-- Toast Message -->
+  <div id="toast" class="toast">Ready</div>
+
+  <!-- Floating Settings Popover -->
+  <div id="settingsPopover" class="settings-popover" aria-hidden="true">
+    <div class="popover-header">
+      <h2 class="popover-title">ASCII Studio Settings</h2>
+      <button id="closeSettingsBtn" class="close-btn" aria-label="Close">&times;</button>
+    </div>
+    <div class="popover-body">
+      <!-- Reveal Animation Pills -->
+      <div class="control-group">
+        <span class="control-label">Reveal Animation</span>
+        <div class="grid-2">
+          <button data-anim="centerBloom" class="chip-btn anim-chip selected">Center Bloom</button>
+          <button data-anim="particleSwarm" class="chip-btn anim-chip">Particle Swarm</button>
+          <button data-anim="matrixRain" class="chip-btn anim-chip">Matrix Rain</button>
+          <button data-anim="laserScanline" class="chip-btn anim-chip">Laser Scanline</button>
+        </div>
+      </div>
+
+      <!-- Detail Density -->
+      <div class="control-group">
+        <div class="control-row">
+          <span class="control-label">Detail Density (Columns)</span>
+          <span id="colsVal" class="control-val">105</span>
+        </div>
+        <input type="range" id="colsSlider" min="60" max="160" step="1" value="105" />
+      </div>
+
+      <!-- Glow Intensity -->
+      <div class="control-group">
+        <div class="control-row">
+          <span class="control-label">Glow Intensity</span>
+          <span id="glowVal" class="control-val">0.85</span>
+        </div>
+        <input type="range" id="glowSlider" min="0" max="1.5" step="0.05" value="0.85" />
+      </div>
+
+      <!-- Reveal Speed -->
+      <div class="control-group">
+        <div class="control-row">
+          <span class="control-label">Reveal Speed</span>
+          <span id="speedVal" class="control-val">1.00x</span>
+        </div>
+        <input type="range" id="speedSlider" min="0.5" max="2.0" step="0.05" value="1.0" />
+      </div>
+
+      <!-- Contrast -->
+      <div class="control-group">
+        <div class="control-row">
+          <span class="control-label">Contrast</span>
+          <span id="contrastVal" class="control-val">1.15</span>
+        </div>
+        <input type="range" id="contrastSlider" min="0.8" max="1.8" step="0.05" value="1.15" />
+      </div>
+
+      <!-- Toggles -->
+      <div class="toggles-grid">
+        <div class="toggle-row">
+          <span class="toggle-label">Original Color</span>
+          <button id="colorToggle" class="switch on" role="switch" aria-checked="true"></button>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">Touch Ripple</span>
+          <button id="rippleToggle" class="switch on" role="switch" aria-checked="true"></button>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">Neon Shimmer</span>
+          <button id="shimmerToggle" class="switch on" role="switch" aria-checked="true"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Glassmorphic Dock -->
+  <div class="control-bar" id="controlBar">
+    <button id="imageBtn" class="dock-btn primary" title="Upload Image">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+        <polyline points="21 15 16 10 5 21"></polyline>
+      </svg>
+      <span>Image</span>
+    </button>
+
+    <button id="videoBtn" class="dock-btn" title="Upload Video">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="23 7 16 12 23 17 23 7"></polygon>
+        <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+      </svg>
+      <span>Video</span>
+    </button>
+
+    <button id="replayBtn" class="dock-btn subtle" title="Replay Animation / Restart Video">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="1 4 1 10 7 10"></polyline>
+        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+      </svg>
+      <span>Replay</span>
+    </button>
+
+    <button id="downloadBtn" class="dock-btn" title="Download 2x High-Res PNG">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      <span>Download</span>
+    </button>
+
+    <button id="recordBtn" class="dock-btn rec-btn" title="Record Canvas Video">
+      <span class="rec-dot-sm"></span>
+      <span id="recBtnText">Rec</span>
+    </button>
+
+    <button id="settingsBtn" class="dock-btn icon-only" title="Settings">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         1. CONSTANTS, RAMPS & APP STATE
+         ======================================================================== */
+      const BG_COLOR = "#000000";
+      const DENSE_RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+      const HERO_RAMP = " .:-=+*#%@";
+      const ORBIT_CHARS = [".", ":", "-", "=", "+", "*", "#", "@"];
+      const ENERGY_CHARS = "#@%&$*+=-:;/\\|<>01XO";
+      const MATRIX_CHARS = "01アイウエオカキクケコサシスセソタチツテト#@%&$*";
+      const STAR_CHARS = [".", "+", "*", ":", "·", "×"];
+
+      const initW = Math.max(300, window.innerWidth || document.documentElement.clientWidth || 360);
+      const isMobileInit = initW < 640;
+
+      const state = {
+        mode: "home",               // "home" | "image" | "video"
+        cols: isMobileInit ? 105 : 135,
+        vibrance: 1.35,
+        contrast: 1.15,
+        glow: 0.85,
+        speed: 1.0,
+        cutoff: 10,
+        originalColor: true,
+        animStyle: "centerBloom",   // "centerBloom" | "particleSwarm" | "matrixRain" | "laserScanline"
+        rippleEnabled: true,
+        shimmerEnabled: true,
+        homeRevealTime: 0,
+        pointerNormX: 0,
+        pointerNormY: 0,
+        tiltX: 0,
+        tiltY: 0,
+        revealTime: 0,
+        revealDuration: 3.0,
+        sheenProgress: -1,
+        isRecording: false,
+        lastFrameTime: performance.now(),
+        viewW: initW,
+        viewH: Math.max(400, window.innerHeight || document.documentElement.clientHeight || 640),
+        dpr: Math.min(window.devicePixelRatio || 1, 2)
+      };
+
+      // 45 subtle drifting deep-space ASCII particles for Home Screen
+      const spaceStars = Array.from({ length: 45 }, (_, i) => ({
+        nx: Math.random(),
+        ny: Math.random(),
+        vx: (Math.random() - 0.5) * 0.008,
+        vy: (Math.random() - 0.5) * 0.008,
+        depth: 0.35 + Math.random() * 0.85,
+        phase: Math.random() * Math.PI * 2,
+        ch: STAR_CHARS[i % STAR_CHARS.length]
+      }));
+
+      /* ========================================================================
+         2. EASING & SPARK SYSTEM
+         ======================================================================== */
+      const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+      const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
+      const easeOutBack = (t) => {
+        const c1 = 1.55;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      };
+
+      const sparks = [];
+      const MAX_SPARKS = 130;
+
+      function spawnSpark(x, y, vx, vy, r, g, b, life) {
+        if (sparks.length >= MAX_SPARKS) return;
+        sparks.push({ x, y, vx, vy, r, g, b, life, maxLife: life, size: 1.2 + Math.random() * 1.8 });
+      }
+
+      function updateAndDrawSparks(dt, targetCtx, bloomTargetCtx, bloomScale) {
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i];
+          s.life -= dt;
+          if (s.life <= 0) {
+            sparks.splice(i, 1);
+            continue;
+          }
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.vx *= Math.pow(0.18, dt);
+          s.vy *= Math.pow(0.18, dt);
+          const a = clamp01(s.life / s.maxLife);
+
+          targetCtx.fillStyle = `rgba(${s.r},${s.g},${s.b},${(a * 0.95).toFixed(2)})`;
+          targetCtx.fillRect(s.x, s.y, s.size, s.size);
+
+          if (bloomTargetCtx && state.glow > 0.05) {
+            bloomTargetCtx.fillStyle = `rgba(${s.r},${s.g},${s.b},${(a * 0.7).toFixed(2)})`;
+            bloomTargetCtx.fillRect(s.x * bloomScale, s.y * bloomScale, s.size * bloomScale * 2.2, s.size * bloomScale * 2.2);
+          }
+        }
+      }
+
+      /* ========================================================================
+         3. TOUCH / MOUSE LIQUID RIPPLE PHYSICS
+         ======================================================================== */
+      const ripples = [];
+      const MAX_RIPPLES = 10;
+      let lastPointerX = null;
+      let lastPointerY = null;
+
+      function pushRipple(x, y) {
+        if (!state.rippleEnabled) return;
+        let vx = 0, vy = 0;
+        if (lastPointerX !== null) {
+          vx = Math.max(-18, Math.min(18, (x - lastPointerX) * 0.35));
+          vy = Math.max(-18, Math.min(18, (y - lastPointerY) * 0.35));
+        }
+        lastPointerX = x;
+        lastPointerY = y;
+
+        const baseRadius = Math.min(state.viewW, state.viewH) * 0.16;
+        ripples.push({
+          x,
+          y,
+          vx,
+          vy,
+          radius: Math.max(70, Math.min(145, baseRadius)),
+          strength: 1.0
+        });
+        if (ripples.length > MAX_RIPPLES) ripples.shift();
+      }
+
+      function updateRipples(dt) {
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          ripples[i].strength *= Math.pow(0.055, dt);
+          if (ripples[i].strength < 0.015) ripples.splice(i, 1);
+        }
+      }
+
+      function computeRipple(px, py) {
+        if (!state.rippleEnabled || ripples.length === 0) return null;
+        let ox = 0, oy = 0, boost = 0;
+        for (let i = 0; i < ripples.length; i++) {
+          const rp = ripples[i];
+          const dx = px - rp.x;
+          const dy = py - rp.y;
+          const r = rp.radius;
+          if (Math.abs(dx) > r || Math.abs(dy) > r) continue;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < r * r && d2 > 0.001) {
+            const d = Math.sqrt(d2);
+            const falloff = 1 - d / r;
+            const w = falloff * falloff * rp.strength;
+            const push = w * 24;
+            ox += (dx / d) * push + rp.vx * w * 0.45;
+            oy += (dy / d) * push + rp.vy * w * 0.45;
+            if (w > boost) boost = w;
+          }
+        }
+        return (ox === 0 && oy === 0) ? null : { ox, oy, boost };
+      }
+
+      /* ========================================================================
+         4. CANVAS, OFFSCREEN BLOOM & HERO ASCII GENERATOR
+         ======================================================================== */
+      const mainCanvas = document.getElementById("mainCanvas");
+      const ctx = mainCanvas.getContext("2d", { alpha: false });
+      const sourceVideo = document.getElementById("sourceVideo");
+      const imageInput = document.getElementById("imageInput");
+      const videoInput = document.getElementById("videoInput");
+      const toastEl = document.getElementById("toast");
+      const replayBtn = document.getElementById("replayBtn");
+      const homeFab = document.getElementById("homeFab");
+
+      // Quarter-res offscreen Bloom canvas (no ctx.filter used anywhere)
+      const bloomCanvas = document.createElement("canvas");
+      const bloomCtx = bloomCanvas.getContext("2d", { alpha: true });
+      const BLOOM_SCALE = 0.25;
+
+      // Pixel sampling canvas
+      const sampleCanvas = document.createElement("canvas");
+      const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+
+      // Offscreen hero text rasterizer canvas
+      const heroCanvas = document.createElement("canvas");
+      const heroCtx = heroCanvas.getContext("2d", { willReadFrequently: true });
+
+      let activeImage = null;
+      let currentObjectUrl = null;
+      let imageCache = null;
+      let heroCache = null;
+
+      // Build crisp ASCII glyph grid for "DevilRexxx" scaled to ~86% of viewport width
+      function buildHeroCache() {
+        const w = state.viewW;
+        const h = state.viewH;
+        const targetW = Math.max(240, Math.min(w * 0.86, 860));
+
+        // Rasterize bold "DevilRexxx" onto offscreen canvas with safe padding
+        const rawW = 560;
+        const rawH = 110;
+        heroCanvas.width = rawW;
+        heroCanvas.height = rawH;
+        heroCtx.fillStyle = "#000000";
+        heroCtx.fillRect(0, 0, rawW, rawH);
+        heroCtx.fillStyle = "#ffffff";
+        heroCtx.font = "900 78px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif";
+        heroCtx.textAlign = "center";
+        heroCtx.textBaseline = "middle";
+        heroCtx.fillText("DevilRexxx", rawW * 0.5, rawH * 0.54);
+
+        const cols = w < 480 ? 74 : 104;
+        const rows = Math.max(12, Math.round(cols * (rawH / rawW) * 0.56));
+        if (cols <= 0 || rows <= 0) return;
+
+        sampleCanvas.width = cols;
+        sampleCanvas.height = rows;
+        sampleCtx.fillStyle = "#000000";
+        sampleCtx.fillRect(0, 0, cols, rows);
+        sampleCtx.imageSmoothingEnabled = true;
+        sampleCtx.drawImage(heroCanvas, 0, 0, cols, rows);
+
+        const data = sampleCtx.getImageData(0, 0, cols, rows).data;
+
+        // Trim empty vertical/horizontal margins so banner is tightly centered
+        let minC = cols, maxC = 0, minR = rows, maxR = 0;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const v = data[(r * cols + c) * 4];
+            if (v > 32) {
+              if (c < minC) minC = c;
+              if (c > maxC) maxC = c;
+              if (r < minR) minR = r;
+              if (r > maxR) maxR = r;
+            }
+          }
+        }
+        if (maxC <= minC || maxR <= minR) {
+          minC = 0; maxC = cols - 1; minR = 0; maxR = rows - 1;
+        }
+
+        const spanC = maxC - minC + 1;
+        const spanR = maxR - minR + 1;
+        const cellW = targetW / spanC;
+        const cellH = cellW * 1.78;
+        const blockW = spanC * cellW;
+        const blockH = spanR * cellH;
+
+        const centerX = w * 0.5;
+        const centerY = (h - 68) * 0.5;
+        const startX = centerX - blockW * 0.5;
+        const startY = centerY - blockH * 0.5;
+
+        const cells = [];
+        const rampMax = HERO_RAMP.length - 1;
+
+        for (let r = minR; r <= maxR; r++) {
+          for (let c = minC; c <= maxC; c++) {
+            const v = data[(r * cols + c) * 4];
+            if (v < 36) continue;
+            const norm = clamp01((v - 30) / 225);
+            const ch = HERO_RAMP[Math.max(2, Math.min(rampMax, Math.round(norm * rampMax)))];
+            const nx = (c - minC) / Math.max(1, spanC - 1);
+            const ny = (r - minR) / Math.max(1, spanR - 1);
+            const seed = ((c * 19 + r * 43) % 100) / 100;
+            cells.push({
+              x: startX + (c - minC) * cellW,
+              y: startY + (r - minR) * cellH,
+              nx,
+              ny,
+              ch,
+              seed
+            });
+          }
+        }
+
+        heroCache = {
+          cells,
+          cellW,
+          cellH,
+          blockW,
+          blockH,
+          startX,
+          startY,
+          centerX,
+          centerY,
+          fontSize: Math.max(6.2, cellH * 0.94)
+        };
+      }
+
+      function resizeCanvas() {
+        state.viewW = Math.max(300, window.innerWidth || document.documentElement.clientWidth || 360);
+        state.viewH = Math.max(400, window.innerHeight || document.documentElement.clientHeight || 640);
+        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        mainCanvas.width = Math.max(1, Math.floor(state.viewW * state.dpr));
+        mainCanvas.height = Math.max(1, Math.floor(state.viewH * state.dpr));
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+        bloomCanvas.width = Math.max(1, Math.floor(state.viewW * BLOOM_SCALE));
+        bloomCanvas.height = Math.max(1, Math.floor(state.viewH * BLOOM_SCALE));
+
+        buildHeroCache();
+        if (state.mode === "image" && activeImage) {
+          rebuildImageCache();
+        }
+      }
+
+      function compositeBloom() {
+        if (state.glow <= 0.02 || bloomCanvas.width <= 0 || bloomCanvas.height <= 0) return;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = Math.min(0.85, state.glow * 0.58);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(bloomCanvas, 0, 0, state.viewW, state.viewH);
+        ctx.restore();
+      }
+
+      /* ========================================================================
+         5. ATTRACTIVE HOME SCREEN: DEVELOPER / DevilRexxx
+         ======================================================================== */
+      function sampleCyberGradient(u, t) {
+        // Electric Cyan (#00f5ff) -> Royal Violet (#8b5cf6) -> Magenta (#ec4899)
+        const p = ((u * 0.95 - t * 0.14) % 1 + 1) % 1;
+        let r, g, b;
+        if (p < 0.333) {
+          const k = p / 0.333;
+          r = 0 + 139 * k;
+          g = 245 + (92 - 245) * k;
+          b = 255 + (246 - 255) * k;
+        } else if (p < 0.666) {
+          const k = (p - 0.333) / 0.333;
+          r = 139 + (236 - 139) * k;
+          g = 92 + (72 - 92) * k;
+          b = 246 + (153 - 246) * k;
+        } else {
+          const k = (p - 0.666) / 0.334;
+          r = 236 + (0 - 236) * k;
+          g = 72 + (245 - 72) * k;
+          b = 153 + (255 - 153) * k;
+        }
+        return [r, g, b];
+      }
+
+      function renderHomeScreen(now, dt) {
+        const w = state.viewW;
+        const h = state.viewH;
+        const t = now * 0.001;
+        const centerX = w * 0.5;
+        const centerY = (h - 68) * 0.5;
+
+        state.homeRevealTime += dt;
+        state.tiltX += (state.pointerNormX * 0.35 - state.tiltX) * Math.min(1, dt * 5);
+        state.tiltY += (state.pointerNormY * 0.25 - state.tiltY) * Math.min(1, dt * 5);
+
+        ctx.fillStyle = BG_COLOR;
+        ctx.fillRect(0, 0, w, h);
+        bloomCtx.clearRect(0, 0, bloomCanvas.width, bloomCanvas.height);
+
+        // 1. Soft breathing ambient nebula behind DevilRexxx
+        const breath = 0.85 + Math.sin(t * 1.5) * 0.15;
+        const auraR = Math.min(w, h) * 0.48;
+        const aura = ctx.createRadialGradient(centerX, centerY, 8, centerX, centerY, auraR);
+        aura.addColorStop(0, `rgba(139, 92, 246, ${(0.13 * breath).toFixed(3)})`);
+        aura.addColorStop(0.45, `rgba(0, 245, 255, ${(0.065 * breath).toFixed(3)})`);
+        aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = aura;
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. 45 Drifting deep-space ASCII star/spark particles
+        ctx.font = "500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i < spaceStars.length; i++) {
+          const sp = spaceStars[i];
+          sp.nx = (sp.nx + sp.vx * dt + 1) % 1;
+          sp.ny = (sp.ny + sp.vy * dt + 1) % 1;
+          let sx = sp.nx * w - state.tiltX * 38 * sp.depth;
+          let sy = sp.ny * h - state.tiltY * 28 * sp.depth;
+
+          const rip = computeRipple(sx, sy);
+          if (rip) {
+            sx += rip.ox * 0.65;
+            sy += rip.oy * 0.65;
+          }
+
+          const twinkle = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.1 + sp.phase));
+          ctx.fillStyle = `rgba(175, 230, 255, ${(twinkle * 0.48).toFixed(2)})`;
+          ctx.fillText(sp.ch, sx, sy);
+        }
+
+        // 3. Two glowing 3D rotating ASCII orbital rings (opposite tilted axes)
+        const ringRadX = Math.min(w * 0.44, 340);
+        const ringRadY = Math.min(h * 0.17, 130);
+        const ringCount = 88;
+        const ringFontSize = Math.max(9, Math.min(13, w * 0.022));
+        ctx.font = `700 ${ringFontSize.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+
+        const rings = [
+          { tiltZ: 0.36 + state.tiltY * 0.55, rotSpeed: 0.28, col: [0, 245, 255] },
+          { tiltZ: -0.36 - state.tiltY * 0.55, rotSpeed: -0.22, col: [236, 72, 153] }
+        ];
+
+        const ringFade = clamp01(state.homeRevealTime / 0.8);
+        for (let rIdx = 0; rIdx < rings.length; rIdx++) {
+          const rg = rings[rIdx];
+          const cosZ = Math.cos(rg.tiltZ);
+          const sinZ = Math.sin(rg.tiltZ);
+          const yaw = t * rg.rotSpeed + state.tiltX * 0.95;
+
+          for (let i = 0; i < ringCount; i++) {
+            const a = (i / ringCount) * Math.PI * 2 + yaw;
+            const lx = Math.cos(a) * ringRadX;
+            const ly = Math.sin(a) * ringRadY;
+            const lz = Math.sin(a); // -1 back to +1 front
+
+            const rx = lx * cosZ - ly * sinZ;
+            const ry = lx * sinZ + ly * cosZ;
+            const persp = 1 + lz * 0.16;
+
+            let px = centerX + rx * persp;
+            let py = centerY + ry * persp;
+
+            const rip = computeRipple(px, py);
+            if (rip) {
+              px += rip.ox * 0.8;
+              py += rip.oy * 0.8;
+            }
+
+            const depthAlpha = (0.16 + (lz + 1) * 0.34) * ringFade;
+            const chIdx = Math.min(ORBIT_CHARS.length - 1, Math.max(0, Math.floor(((lz + 1) * 0.5) * ORBIT_CHARS.length)));
+            const colStr = `rgba(${rg.col[0]},${rg.col[1]},${rg.col[2]},${depthAlpha.toFixed(2)})`;
+            ctx.fillStyle = colStr;
+            ctx.fillText(ORBIT_CHARS[chIdx], px, py);
+
+            if (state.glow > 0.08 && lz > 0.55 && i % 2 === 0) {
+              bloomCtx.fillStyle = colStr;
+              bloomCtx.fillRect(px * BLOOM_SCALE, py * BLOOM_SCALE, 2.4, 2.4);
+            }
+          }
+        }
+
+        // 4. Minimalist Corner Reticle Brackets (4 corners)
+        const m = Math.max(16, Math.min(28, w * 0.04));
+        const arm = 14;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.24)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(m, m + arm); ctx.lineTo(m, m); ctx.lineTo(m + arm, m);
+        ctx.moveTo(w - m - arm, m); ctx.lineTo(w - m, m); ctx.lineTo(w - m, m + arm);
+        ctx.moveTo(m, h - m - arm); ctx.lineTo(m, h - m); ctx.lineTo(m + arm, h - m);
+        ctx.moveTo(w - m - arm, h - m); ctx.lineTo(w - m, h - m); ctx.lineTo(w - m, h - m - arm);
+        ctx.stroke();
+
+        // 5. Centerpiece: DEVELOPER + DevilRexxx ASCII Banner
+        if (!heroCache) buildHeroCache();
+        if (heroCache) {
+          const { cells, cellW, cellH, blockW, blockH, startY, fontSize } = heroCache;
+          const decodeP = clamp01(state.homeRevealTime / 1.1);
+          const tick = (now * 0.036) | 0;
+
+          // Top spaced micro-label: DEVELOPER
+          const subSize = Math.max(11, Math.min(14, w * 0.032));
+          ctx.font = `700 ${subSize.toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          const devAlpha = clamp01(state.homeRevealTime / 0.65) * (0.76 + Math.sin(t * 2.0) * 0.18);
+          ctx.fillStyle = `rgba(165, 240, 255, ${devAlpha.toFixed(2)})`;
+          ctx.fillText("D  E  V  E  L  O  P  E  R", centerX, startY - Math.max(16, cellH * 1.1));
+
+          // Periodic diagonal white light sheen every 4.5 seconds
+          const sheenCycle = (t % 4.5) / 1.1;
+          const sheenPos = sheenCycle * 1.85 - 0.35;
+
+          // Main ASCII glyphs for DevilRexxx
+          ctx.font = `700 ${fontSize.toFixed(2)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+
+          for (let i = 0; i < cells.length; i++) {
+            const cell = cells[i];
+            const distFromCenter = Math.abs(cell.nx - 0.5) * 1.65 + cell.seed * 0.24;
+            if (decodeP < distFromCenter * 0.72) continue;
+            const cellAge = clamp01((decodeP - distFromCenter * 0.72) / 0.34);
+
+            const rip = computeRipple(cell.x, cell.y);
+            const drawX = rip ? cell.x + rip.ox : cell.x;
+            const drawY = rip ? cell.y + rip.oy : cell.y;
+            const ripBoost = rip ? rip.boost * 105 : 0;
+
+            const drawCh = cellAge < 0.72 ? ENERGY_CHARS[(i + tick) % ENERGY_CHARS.length] : cell.ch;
+            const [gr, gg, gb] = sampleCyberGradient(cell.nx + cell.ny * 0.16, t);
+
+            const diag = cell.nx + cell.ny * 0.25;
+            const sheen = sheenCycle <= 1.25 ? Math.max(0, 1 - Math.abs(diag - sheenPos) * 5.2) : 0;
+            const glint = state.shimmerEnabled && Math.sin(t * 4.2 + cell.seed * 60) > 0.965 ? 1 : 0;
+            const entryFlash = cellAge < 0.38 ? (1 - cellAge / 0.38) * 150 : 0;
+
+            const boost = sheen * 165 + glint * 140 + ripBoost + entryFlash;
+            const red = Math.min(255, Math.round(gr + boost));
+            const green = Math.min(255, Math.round(gg + boost));
+            const blue = Math.min(255, Math.round(gb + boost));
+
+            ctx.fillStyle = `rgb(${red},${green},${blue})`;
+            ctx.fillText(drawCh, drawX, drawY);
+
+            if (state.glow > 0.05) {
+              const bAlpha = 0.26 + sheen * 0.65 + glint * 0.6 + (ripBoost > 10 ? 0.5 : 0);
+              bloomCtx.fillStyle = `rgba(${red},${green},${blue},${Math.min(1, bAlpha).toFixed(2)})`;
+              bloomCtx.fillRect(
+                drawX * BLOOM_SCALE,
+                drawY * BLOOM_SCALE,
+                Math.max(1.8, cellW * BLOOM_SCALE * 1.7),
+                Math.max(1.8, cellH * BLOOM_SCALE * 1.4)
+              );
+            }
+          }
+
+          // Glowing horizontal gradient hairline + micro-caption below banner
+          const accentY = startY + blockH + Math.max(18, cellH * 1.25);
+          const lineW = Math.min(blockW * 0.78, 360) * easeOutCubic(decodeP);
+          if (lineW > 4) {
+            const hlGrad = ctx.createLinearGradient(centerX - lineW * 0.5, accentY, centerX + lineW * 0.5, accentY);
+            hlGrad.addColorStop(0, "rgba(0, 245, 255, 0)");
+            hlGrad.addColorStop(0.28, "rgba(0, 245, 255, 0.75)");
+            hlGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.95)");
+            hlGrad.addColorStop(0.72, "rgba(236, 72, 153, 0.75)");
+            hlGrad.addColorStop(1, "rgba(236, 72, 153, 0)");
+            ctx.fillStyle = hlGrad;
+            ctx.fillRect(centerX - lineW * 0.5, accentY, lineW, 1.5);
+
+            if (state.glow > 0.05) {
+              bloomCtx.fillStyle = "rgba(125, 211, 252, 0.75)";
+              bloomCtx.fillRect((centerX - lineW * 0.35) * BLOOM_SCALE, (accentY - 1) * BLOOM_SCALE, lineW * 0.7 * BLOOM_SCALE, 2.5);
+            }
+          }
+
+          const capAlpha = clamp01((state.homeRevealTime - 0.45) / 0.65) * (0.52 + Math.sin(t * 2.1) * 0.18);
+          ctx.font = `600 ${Math.max(9.5, Math.min(11.5, w * 0.026)).toFixed(1)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillStyle = `rgba(148, 163, 184, ${capAlpha.toFixed(2)})`;
+          ctx.fillText("ASCII STUDIO • UPLOAD IMAGE OR VIDEO", centerX, accentY + 12);
+        }
+
+        compositeBloom();
+      }
+
+      /* ========================================================================
+         6. HIGH-DETAIL ASPECT-PRESERVING ASCII SAMPLER
+         ======================================================================== */
+      function computeMediaLayout(srcW, srcH, cols) {
+        const padX = Math.max(12, state.viewW * 0.03);
+        const padTop = Math.max(20, state.viewH * 0.03);
+        const padBottom = 86;
+
+        const availW = Math.max(100, state.viewW - padX * 2);
+        const availH = Math.max(100, state.viewH - padTop - padBottom);
+
+        const srcAspect = Math.max(0.1, srcW / Math.max(1, srcH));
+        const charRatio = 1.78;
+
+        let boxW = availW;
+        let boxH = boxW / srcAspect;
+        if (boxH > availH) {
+          boxH = availH;
+          boxW = boxH * srcAspect;
+        }
+
+        const safeCols = Math.max(20, cols);
+        const cellW = boxW / safeCols;
+        const cellH = cellW * charRatio;
+        const rows = Math.max(10, Math.round(boxH / cellH));
+
+        const actualW = safeCols * cellW;
+        const actualH = rows * cellH;
+        const offsetX = (state.viewW - actualW) * 0.5;
+        const offsetY = padTop + (availH - actualH) * 0.5;
+
+        return { cols: safeCols, rows, cellW, cellH, offsetX, offsetY, actualW, actualH };
+      }
+
+      function samplePixels(src, cols, rows) {
+        if (cols <= 0 || rows <= 0) return null;
+        if (sampleCanvas.width !== cols || sampleCanvas.height !== rows) {
+          sampleCanvas.width = cols;
+          sampleCanvas.height = rows;
+        }
+        sampleCtx.imageSmoothingEnabled = true;
+        sampleCtx.imageSmoothingQuality = "high";
+        sampleCtx.clearRect(0, 0, cols, rows);
+        sampleCtx.drawImage(src, 0, 0, cols, rows);
+        return sampleCtx.getImageData(0, 0, cols, rows).data;
+      }
+
+      function boostRGB(r, g, b, lum, norm) {
+        if (!state.originalColor) {
+          const v = Math.min(255, Math.max(20, Math.round(45 + norm * 210)));
+          return [v, Math.min(255, v + 6), Math.min(255, v + 14)];
+        }
+        const lift = 1.0 + (1.0 - lum / 255) * 0.18;
+        const vr = Math.min(255, Math.max(16, (lum + (r - lum) * state.vibrance) * lift)) | 0;
+        const vg = Math.min(255, Math.max(16, (lum + (g - lum) * state.vibrance) * lift)) | 0;
+        const vb = Math.min(255, Math.max(16, (lum + (b - lum) * state.vibrance) * lift)) | 0;
+        return [vr, vg, vb];
+      }
+
+      function rebuildImageCache() {
+        if (!activeImage) return;
+        const srcW = activeImage.naturalWidth || activeImage.width;
+        const srcH = activeImage.naturalHeight || activeImage.height;
+        if (srcW <= 0 || srcH <= 0) return;
+
+        const layout = computeMediaLayout(srcW, srcH, state.cols);
+        const { cols, rows, cellW, cellH, offsetX, offsetY, actualW, actualH } = layout;
+
+        const data = samplePixels(activeImage, cols, rows);
+        if (!data) return;
+
+        const total = cols * rows;
+        const rampMax = DENSE_RAMP.length - 1;
+        const cx = offsetX + actualW * 0.5;
+        const cy = offsetY + actualH * 0.5;
+        const halfC = (cols - 1) * 0.5;
+        const halfR = (rows - 1) * 0.5;
+        const maxDist = Math.hypot(halfC, halfR) || 1;
+
+        const xs = new Float32Array(total);
+        const ys = new Float32Array(total);
+        const colIdx = new Uint16Array(total);
+        const rowIdx = new Uint16Array(total);
+        const chars = new Array(total);
+        const cr = new Uint8Array(total);
+        const cg = new Uint8Array(total);
+        const cb = new Uint8Array(total);
+        const colorStr = new Array(total);
+        const lums = new Uint8Array(total);
+        const dists = new Float32Array(total);
+        const angles = new Float32Array(total);
+        const seeds = new Float32Array(total);
+        const startX = new Float32Array(total);
+        const startY = new Float32Array(total);
+        const ctrlX = new Float32Array(total);
+        const ctrlY = new Float32Array(total);
+        const depth = new Float32Array(total);
+
+        const colDelay = new Float32Array(cols);
+        const colSpeed = new Float32Array(cols);
+        for (let x = 0; x < cols; x++) {
+          const h1 = Math.sin(x * 91.345 + 17.13) * 43758.5453;
+          const h2 = Math.sin(x * 47.123 + 3.71) * 29431.2317;
+          colDelay[x] = (h1 - Math.floor(h1)) * 0.34;
+          colSpeed[x] = 0.85 + (h2 - Math.floor(h2)) * 0.42;
+        }
+
+        let count = 0;
+        for (let y = 0; y < rows; y++) {
+          const py = offsetY + y * cellH;
+          for (let x = 0; x < cols; x++) {
+            const p = (y * cols + x) * 4;
+            const r = data[p];
+            const g = data[p + 1];
+            const b = data[p + 2];
+
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const adjLum = (lum - 128) * state.contrast + 128;
+            if (adjLum < state.cutoff) continue;
+
+            const norm = clamp01((adjLum - state.cutoff) / (255 - state.cutoff + 1));
+            const ch = DENSE_RAMP[(norm * rampMax) | 0];
+            if (ch === " ") continue;
+
+            const px = offsetX + x * cellW;
+            const [vr, vg, vb] = boostRGB(r, g, b, lum, norm);
+
+            const dx = x - halfC;
+            const dy = y - halfR;
+            const dist = Math.hypot(dx, dy) / maxDist;
+            const ang = Math.atan2(dy, dx);
+
+            const h = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+            const seed = h - Math.floor(h);
+
+            const sxH = Math.sin(count * 17.31 + 1.1) * 43758.5453;
+            const syH = Math.cos(count * 29.73 + 2.7) * 43758.5453;
+            const sX = (sxH - Math.floor(sxH)) * state.viewW;
+            const sY = (syH - Math.floor(syH)) * (state.viewH - 30);
+
+            const midX = (sX + px) * 0.5;
+            const midY = (sY + py) * 0.5;
+            const perpAngle = ang + (seed > 0.5 ? 1.1 : -1.1);
+            const arcRad = 70 + seed * 140;
+
+            xs[count] = px;
+            ys[count] = py;
+            colIdx[count] = x;
+            rowIdx[count] = y;
+            chars[count] = ch;
+            cr[count] = vr;
+            cg[count] = vg;
+            cb[count] = vb;
+            colorStr[count] = `rgb(${vr},${vg},${vb})`;
+            lums[count] = Math.min(255, Math.max(0, adjLum)) | 0;
+            dists[count] = dist;
+            angles[count] = ang;
+            seeds[count] = seed;
+            startX[count] = sX;
+            startY[count] = sY;
+            ctrlX[count] = midX + Math.cos(perpAngle) * arcRad;
+            ctrlY[count] = midY + Math.sin(perpAngle) * arcRad;
+            depth[count] = 0.55 + seed * 0.9;
+
+            count++;
+          }
+        }
+
+        imageCache = {
+          layout, cx, cy, count,
+          xs, ys, colIdx, rowIdx, chars, cr, cg, cb, colorStr,
+          lums, dists, angles, seeds,
+          startX, startY, ctrlX, ctrlY, depth,
+          colDelay, colSpeed
+        };
+      }
+
+      /* ========================================================================
+         7. CINEMATIC IMAGE REVEAL RENDERER (4 STYLES + COMPLETION SHEEN + LIVE FX)
+         ======================================================================== */
+      function renderImageASCII(now, dt) {
+        ctx.fillStyle = BG_COLOR;
+        ctx.fillRect(0, 0, state.viewW, state.viewH);
+        bloomCtx.clearRect(0, 0, bloomCanvas.width, bloomCanvas.height);
+
+        if (!imageCache) return;
+
+        const {
+          layout, cx, cy, count,
+          xs, ys, colIdx, rowIdx, chars, cr, cg, cb, colorStr,
+          lums, dists, angles, seeds,
+          startX, startY, ctrlX, ctrlY, depth,
+          colDelay, colSpeed
+        } = imageCache;
+
+        const { rows, cellW, cellH, offsetX, offsetY, actualW, actualH } = layout;
+        const fontSize = Math.max(4.5, cellH * 0.94);
+        ctx.font = `600 ${fontSize.toFixed(2)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+
+        const t = now * 0.001;
+        const tick = (now * 0.032) | 0;
+        const normP = clamp01(state.revealTime / state.revealDuration);
+        const isDone = normP >= 1;
+        const style = state.animStyle;
+        const useGlow = state.glow > 0.04;
+
+        if (isDone && state.sheenProgress < 0) state.sheenProgress = 0;
+        if (state.sheenProgress >= 0 && state.sheenProgress < 1.2) {
+          state.sheenProgress += dt * 0.95;
+        }
+        const sheenActive = state.sheenProgress >= 0 && state.sheenProgress <= 1.15;
+        const sheenPos = state.sheenProgress * 2.2 - 0.55;
+
+        let waveRadiusNorm = 0;
+        if (style === "centerBloom" && !isDone) {
+          const maxR = Math.hypot(actualW * 0.5, actualH * 0.5);
+          if (normP < 0.14) {
+            const p0 = normP / 0.14;
+            const pinR = (1 - easeOutCubic(p0)) * 34 + 6;
+            const pinGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, pinR * 2.4);
+            pinGrad.addColorStop(0, "rgba(255,255,255,0.95)");
+            pinGrad.addColorStop(0.35, "rgba(56,189,248,0.65)");
+            pinGrad.addColorStop(1, "rgba(56,189,248,0)");
+            ctx.fillStyle = pinGrad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, pinR * 2.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (useGlow) {
+              bloomCtx.fillStyle = "rgba(125,211,252,0.85)";
+              bloomCtx.beginPath();
+              bloomCtx.arc(cx * BLOOM_SCALE, cy * BLOOM_SCALE, pinR * BLOOM_SCALE * 1.4, 0, Math.PI * 2);
+              bloomCtx.fill();
+            }
+          } else {
+            const waveT = clamp01((normP - 0.12) / 0.82);
+            waveRadiusNorm = easeOutQuart(waveT) * 1.14;
+            const ringR = waveRadiusNorm * maxR;
+            const fade = clamp01(1 - (waveT - 0.72) / 0.28);
+
+            if (fade > 0.01) {
+              const halo = ctx.createRadialGradient(cx, cy, Math.max(0, ringR - 36), cx, cy, ringR + 26);
+              halo.addColorStop(0, "rgba(56,189,248,0)");
+              halo.addColorStop(0.55, `rgba(56,189,248,${(0.22 * fade).toFixed(3)})`);
+              halo.addColorStop(0.78, `rgba(255,255,255,${(0.32 * fade).toFixed(3)})`);
+              halo.addColorStop(1, "rgba(56,189,248,0)");
+              ctx.fillStyle = halo;
+              ctx.beginPath();
+              ctx.arc(cx, cy, ringR + 26, 0, Math.PI * 2);
+              ctx.fill();
+
+              if (useGlow) {
+                bloomCtx.strokeStyle = `rgba(125,211,252,${(0.65 * fade).toFixed(2)})`;
+                bloomCtx.lineWidth = 4;
+                bloomCtx.beginPath();
+                bloomCtx.arc(cx * BLOOM_SCALE, cy * BLOOM_SCALE, ringR * BLOOM_SCALE, 0, Math.PI * 2);
+                bloomCtx.stroke();
+              }
+
+              if (Math.random() < 0.75) {
+                const a = Math.random() * Math.PI * 2;
+                spawnSpark(cx + Math.cos(a) * ringR, cy + Math.sin(a) * ringR, Math.cos(a) * (35 + Math.random() * 55), Math.sin(a) * (35 + Math.random() * 55), 180, 235, 255, 0.55 + Math.random() * 0.35);
+              }
+            }
+          }
+        }
+
+        const laserRow = easeOutCubic(clamp01(normP / 0.92)) * (rows + 5) - 2;
+
+        for (let i = 0; i < count; i++) {
+          const baseX = xs[i];
+          const baseY = ys[i];
+          let drawX = baseX;
+          let drawY = baseY;
+          let drawChar = chars[i];
+          let drawColor = colorStr[i];
+          let drawAlpha = 1;
+          let bloomHit = 0;
+
+          if (!isDone) {
+            if (style === "centerBloom") {
+              const thresh = dists[i] * 0.92 + seeds[i] * 0.08;
+              if (waveRadiusNorm < thresh) continue;
+
+              const age = clamp01((waveRadiusNorm - thresh) / 0.16);
+              if (age < 1) {
+                const spring = easeOutBack(age);
+                const pull = (1 - spring) * 16;
+                drawX = baseX - Math.cos(angles[i]) * pull;
+                drawY = baseY - Math.sin(angles[i]) * pull;
+
+                if (age < 0.58) drawChar = ENERGY_CHARS[(i + tick) % ENERGY_CHARS.length];
+                if (age < 0.25) {
+                  drawColor = "#ffffff";
+                  bloomHit = 0.95;
+                } else if (age < 0.65) {
+                  const mix = (age - 0.25) / 0.4;
+                  const mr = (120 * (1 - mix) + cr[i] * mix) | 0;
+                  const mg = (232 * (1 - mix) + cg[i] * mix) | 0;
+                  const mb = (255 * (1 - mix) + cb[i] * mix) | 0;
+                  drawColor = `rgb(${mr},${mg},${mb})`;
+                  bloomHit = (1 - mix) * 0.65;
+                }
+              }
+            } else if (style === "particleSwarm") {
+              const angleNorm = (angles[i] + Math.PI) / (Math.PI * 2);
+              const delay = dists[i] * 0.22 + angleNorm * 0.12 + seeds[i] * 0.08;
+              const local = clamp01((normP - delay) / 0.58);
+
+              if (local < 1) {
+                const ease = easeOutQuart(local);
+                const inv = 1 - ease;
+                const swirlX = startX[i] + Math.cos(t * 1.4 + seeds[i] * 12) * 18 * inv;
+                const swirlY = startY[i] + Math.sin(t * 1.2 + seeds[i] * 15) * 18 * inv;
+
+                drawX = inv * inv * swirlX + 2 * inv * ease * ctrlX[i] + ease * ease * baseX;
+                drawY = inv * inv * swirlY + 2 * inv * ease * ctrlY[i] + ease * ease * baseY;
+
+                if (local > 0.05 && local < 0.88 && lums[i] > 120) {
+                  const prevE = easeOutQuart(Math.max(0, local - 0.045));
+                  const pInv = 1 - prevE;
+                  const prevX = pInv * pInv * swirlX + 2 * pInv * prevE * ctrlX[i] + prevE * prevE * baseX;
+                  const prevY = pInv * pInv * swirlY + 2 * pInv * prevE * ctrlY[i] + prevE * prevE * baseY;
+
+                  ctx.strokeStyle = `rgba(${cr[i]},${cg[i]},${cb[i]},${(0.32 * (1 - local)).toFixed(2)})`;
+                  ctx.lineWidth = 1.1;
+                  ctx.beginPath();
+                  ctx.moveTo(prevX, prevY);
+                  ctx.lineTo(drawX, drawY);
+                  ctx.stroke();
+                  bloomHit = 0.55 * (1 - local);
+                }
+
+                if (local < 0.45) {
+                  drawChar = ENERGY_CHARS[(i + tick) % ENERGY_CHARS.length];
+                  drawAlpha = 0.45 + 0.55 * depth[i] * 0.6;
+                } else if (local > 0.88) {
+                  drawColor = "#ffffff";
+                  bloomHit = 0.7;
+                }
+              }
+            } else if (style === "matrixRain") {
+              const c = colIdx[i];
+              const r = rowIdx[i];
+              const colP = (normP - colDelay[c]) * colSpeed[c] * 1.38;
+              const headY = colP * (rows + 12) - 4;
+              if (r > headY) continue;
+
+              const behind = headY - r;
+              if (behind < 1.5) {
+                drawChar = MATRIX_CHARS[(i + tick) % MATRIX_CHARS.length];
+                drawColor = "#ffffff";
+                bloomHit = 1.0;
+              } else if (behind < 5.5) {
+                const cool = (behind - 1.5) / 4.0;
+                drawChar = behind < 3.0 ? MATRIX_CHARS[(i + tick) % MATRIX_CHARS.length] : chars[i];
+                const mr = (60 * (1 - cool) + cr[i] * cool) | 0;
+                const mg = (255 * (1 - cool) + cg[i] * cool) | 0;
+                const mb = (145 * (1 - cool) + cb[i] * cool) | 0;
+                drawColor = `rgb(${mr},${mg},${mb})`;
+                bloomHit = (1 - cool) * 0.7;
+              }
+            } else if (style === "laserScanline") {
+              const r = rowIdx[i];
+              if (r > laserRow) continue;
+
+              const behind = laserRow - r;
+              if (behind < 2.2) {
+                drawChar = ENERGY_CHARS[(i + tick) % ENERGY_CHARS.length];
+                ctx.fillStyle = "rgba(0, 240, 255, 0.75)";
+                ctx.fillText(drawChar, drawX - 2.2, drawY);
+                ctx.fillStyle = "rgba(255, 40, 180, 0.75)";
+                ctx.fillText(drawChar, drawX + 2.2, drawY);
+                drawColor = "#ffffff";
+                bloomHit = 0.9;
+
+                if (lums[i] > 185 && Math.random() < 0.015) {
+                  spawnSpark(drawX, drawY, (Math.random() - 0.5) * 70, (Math.random() - 0.5) * 45, 125, 225, 255, 0.45);
+                }
+              } else if (behind < 5.0) {
+                const cool = (behind - 2.2) / 2.8;
+                const mr = (180 * (1 - cool) + cr[i] * cool) | 0;
+                const mg = (240 * (1 - cool) + cg[i] * cool) | 0;
+                const mb = (255 * (1 - cool) + cb[i] * cool) | 0;
+                drawColor = `rgb(${mr},${mg},${mb})`;
+                bloomHit = (1 - cool) * 0.45;
+              }
+            }
+          }
+
+          // Live Effect 1: Touch Ripple
+          if (state.rippleEnabled && ripples.length > 0 && (isDone || style !== "particleSwarm")) {
+            const rip = computeRipple(drawX, drawY);
+            if (rip) {
+              drawX += rip.ox;
+              drawY += rip.oy;
+              if (rip.boost > 0.25) bloomHit = Math.max(bloomHit, rip.boost * 0.65);
+            }
+          }
+
+          // Completion Sheen Wave
+          if (sheenActive) {
+            const diag = (baseX - offsetX) / actualW + (baseY - offsetY) / actualH;
+            const dSheen = Math.abs(diag - sheenPos);
+            if (dSheen < 0.14) {
+              const sPower = 1 - dSheen / 0.14;
+              const sr = Math.min(255, cr[i] + sPower * 130) | 0;
+              const sg = Math.min(255, cg[i] + sPower * 140) | 0;
+              const sb = Math.min(255, cb[i] + sPower * 155) | 0;
+              drawColor = `rgb(${sr},${sg},${sb})`;
+              bloomHit = Math.max(bloomHit, sPower * 0.6);
+            }
+          }
+
+          // Live Effect 2: Neon Shimmer
+          if (isDone && state.shimmerEnabled && lums[i] > 175) {
+            const sparkle = Math.sin(t * 3.1 + seeds[i] * 48.0);
+            if (sparkle > 0.97) {
+              drawColor = "#ffffff";
+              bloomHit = Math.max(bloomHit, 0.7);
+            } else if (sparkle > 0.9) {
+              bloomHit = Math.max(bloomHit, 0.35);
+            }
+          }
+
+          if (drawAlpha < 0.99) ctx.globalAlpha = drawAlpha;
+          ctx.fillStyle = drawColor;
+          ctx.fillText(drawChar, drawX, drawY);
+          if (drawAlpha < 0.99) ctx.globalAlpha = 1;
+
+          if (useGlow && bloomHit > 0.08) {
+            bloomCtx.fillStyle = drawColor;
+            bloomCtx.globalAlpha = bloomHit;
+            bloomCtx.fillRect(
+              drawX * BLOOM_SCALE,
+              drawY * BLOOM_SCALE,
+              Math.max(1.8, cellW * BLOOM_SCALE * 1.8),
+              Math.max(1.8, cellH * BLOOM_SCALE * 1.5)
+            );
+            bloomCtx.globalAlpha = 1;
+          }
+        }
+
+        // Dual-beam Hologram Laser Bar
+        if (style === "laserScanline" && !isDone && laserRow >= -1 && laserRow <= rows + 1) {
+          const beamY = offsetY + Math.max(0, Math.min(rows, laserRow)) * cellH;
+          const grad = ctx.createLinearGradient(0, beamY - 18, 0, beamY + 18);
+          grad.addColorStop(0, "rgba(56, 189, 248, 0)");
+          grad.addColorStop(0.45, "rgba(56, 189, 248, 0.5)");
+          grad.addColorStop(0.5, "rgba(255, 255, 255, 0.95)");
+          grad.addColorStop(0.55, "rgba(232, 121, 249, 0.45)");
+          grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(offsetX - 10, beamY - 18, actualW + 20, 36);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(offsetX - 6, beamY - 1.5, actualW + 12, 1.5);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(offsetX - 6, beamY + 2, actualW + 12, 1);
+
+          if (useGlow) {
+            bloomCtx.fillStyle = "rgba(125, 211, 252, 0.9)";
+            bloomCtx.fillRect((offsetX - 10) * BLOOM_SCALE, (beamY - 4) * BLOOM_SCALE, (actualW + 20) * BLOOM_SCALE, 8 * BLOOM_SCALE);
+          }
+        }
+
+        updateAndDrawSparks(dt, ctx, useGlow ? bloomCtx : null, BLOOM_SCALE);
+        compositeBloom();
+      }
+
+      /* ========================================================================
+         8. REAL-TIME VIDEO ASCII ENGINE
+         ======================================================================== */
+      function renderVideoASCII() {
+        ctx.fillStyle = BG_COLOR;
+        ctx.fillRect(0, 0, state.viewW, state.viewH);
+        bloomCtx.clearRect(0, 0, bloomCanvas.width, bloomCanvas.height);
+
+        if (sourceVideo.readyState < 2 || sourceVideo.videoWidth <= 0 || sourceVideo.videoHeight <= 0) return;
+
+        const layout = computeMediaLayout(sourceVideo.videoWidth, sourceVideo.videoHeight, state.cols);
+        const { cols, rows, cellW, cellH, offsetX, offsetY } = layout;
+        const data = samplePixels(sourceVideo, cols, rows);
+        if (!data) return;
+
+        const fontSize = Math.max(4.5, cellH * 0.94);
+        ctx.font = `600 ${fontSize.toFixed(2)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+
+        const rampMax = DENSE_RAMP.length - 1;
+        const hasRipples = state.rippleEnabled && ripples.length > 0;
+        const useGlow = state.glow > 0.08;
+
+        for (let y = 0; y < rows; y++) {
+          const baseY = offsetY + y * cellH;
+          const rowOff = y * cols * 4;
+          for (let x = 0; x < cols; x++) {
+            const p = rowOff + x * 4;
+            const r = data[p];
+            const g = data[p + 1];
+            const b = data[p + 2];
+
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const adjLum = (lum - 128) * state.contrast + 128;
+            if (adjLum < state.cutoff) continue;
+
+            const norm = clamp01((adjLum - state.cutoff) / (255 - state.cutoff + 1));
+            const ch = DENSE_RAMP[(norm * rampMax) | 0];
+            if (ch === " ") continue;
+
+            let drawX = offsetX + x * cellW;
+            let drawY = baseY;
+            if (hasRipples) {
+              const rip = computeRipple(drawX, drawY);
+              if (rip) {
+                drawX += rip.ox;
+                drawY += rip.oy;
+              }
+            }
+
+            const [vr, vg, vb] = boostRGB(r, g, b, lum, norm);
+            const col = `rgb(${vr},${vg},${vb})`;
+            ctx.fillStyle = col;
+            ctx.fillText(ch, drawX, drawY);
+
+            if (useGlow && adjLum > 190) {
+              bloomCtx.fillStyle = col;
+              bloomCtx.fillRect(drawX * BLOOM_SCALE, drawY * BLOOM_SCALE, Math.max(1.5, cellW * BLOOM_SCALE * 1.6), Math.max(1.5, cellH * BLOOM_SCALE * 1.4));
+            }
+          }
+        }
+
+        compositeBloom();
+      }
+
+      /* ========================================================================
+         9. HIGH-RESOLUTION 2X PNG EXPORT
+         ======================================================================== */
+      function downloadHighResPNG() {
+        if (state.mode === "image" && imageCache) {
+          const { layout, count, xs, ys, chars, colorStr } = imageCache;
+          const { actualW, actualH, offsetX, offsetY, cellH } = layout;
+
+          const scale = 2;
+          const pad = 36 * scale;
+          const outW = Math.max(100, Math.ceil(actualW * scale + pad * 2));
+          const outH = Math.max(100, Math.ceil(actualH * scale + pad * 2));
+
+          const expCanvas = document.createElement("canvas");
+          expCanvas.width = outW;
+          expCanvas.height = outH;
+          const expCtx = expCanvas.getContext("2d", { alpha: false });
+
+          expCtx.fillStyle = BG_COLOR;
+          expCtx.fillRect(0, 0, outW, outH);
+
+          const fontSize = Math.max(9, cellH * 0.94 * scale);
+          expCtx.font = `600 ${fontSize.toFixed(2)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+          expCtx.textAlign = "left";
+          expCtx.textBaseline = "top";
+
+          for (let i = 0; i < count; i++) {
+            expCtx.fillStyle = colorStr[i];
+            expCtx.fillText(chars[i], pad + (xs[i] - offsetX) * scale, pad + (ys[i] - offsetY) * scale);
+          }
+
+          triggerPNGDownload(expCanvas);
+        } else {
+          triggerPNGDownload(mainCanvas);
+        }
+        showToast("Saved DevilRexxx-ascii-art.png!");
+      }
+
+      function triggerPNGDownload(canvasEl) {
+        const a = document.createElement("a");
+        a.href = canvasEl.toDataURL("image/png");
+        a.download = "DevilRexxx-ascii-art.png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      /* ========================================================================
+         10. MAIN 60 FPS ANIMATION LOOP (CRASH-PROOF)
+         ======================================================================== */
+      function restartImageReveal() {
+        state.revealTime = 0;
+        state.sheenProgress = -1;
+        sparks.length = 0;
+      }
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        try {
+          const dt = Math.min(0.08, Math.max(0.001, (now - state.lastFrameTime) / 1000));
+          state.lastFrameTime = now;
+
+          updateRipples(dt);
+
+          if (state.mode === "home") {
+            renderHomeScreen(now, dt);
+          } else if (state.mode === "image") {
+            state.revealTime += dt * state.speed;
+            renderImageASCII(now, dt);
+          } else if (state.mode === "video") {
+            renderVideoASCII();
+          }
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      /* ========================================================================
+         11. UI CONTROLS, TOAST, POINTER EVENTS & RECORDING
+         ======================================================================== */
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+
+      function updatePointerTilt(clientX, clientY) {
+        state.pointerNormX = (clientX / Math.max(1, state.viewW)) * 2 - 1;
+        state.pointerNormY = (clientY / Math.max(1, state.viewH)) * 2 - 1;
+      }
+
+      mainCanvas.addEventListener("mousemove", (e) => {
+        updatePointerTilt(e.clientX, e.clientY);
+        pushRipple(e.clientX, e.clientY);
+      });
+      mainCanvas.addEventListener("mousedown", (e) => {
+        updatePointerTilt(e.clientX, e.clientY);
+        pushRipple(e.clientX, e.clientY);
+      });
+      mainCanvas.addEventListener("mouseleave", () => {
+        lastPointerX = null;
+        lastPointerY = null;
+        state.pointerNormX = 0;
+        state.pointerNormY = 0;
+      });
+
+      mainCanvas.addEventListener("touchstart", (e) => {
+        if (e.touches && e.touches.length > 0) {
+          lastPointerX = e.touches[0].clientX;
+          lastPointerY = e.touches[0].clientY;
+          updatePointerTilt(lastPointerX, lastPointerY);
+          pushRipple(lastPointerX, lastPointerY);
+        }
+      }, { passive: true });
+
+      mainCanvas.addEventListener("touchmove", (e) => {
+        if (e.touches && e.touches.length > 0) {
+          const tx = e.touches[0].clientX;
+          const ty = e.touches[0].clientY;
+          updatePointerTilt(tx, ty);
+          pushRipple(tx, ty);
+        }
+      }, { passive: true });
+
+      mainCanvas.addEventListener("touchend", () => {
+        lastPointerX = null;
+        lastPointerY = null;
+        state.pointerNormX = 0;
+        state.pointerNormY = 0;
+      });
+
+      // Upload Buttons
+      document.getElementById("imageBtn").addEventListener("click", () => imageInput.click());
+      document.getElementById("videoBtn").addEventListener("click", () => videoInput.click());
+
+      imageInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = URL.createObjectURL(file);
+
+        const img = new Image();
+        img.onload = () => {
+          sourceVideo.pause();
+          activeImage = img;
+          state.mode = "image";
+          replayBtn.classList.remove("subtle");
+          homeFab.classList.remove("hidden");
+          rebuildImageCache();
+          restartImageReveal();
+          showToast("Revealing ASCII Portrait...");
+        };
+        img.onerror = () => showToast("Could not load image");
+        img.src = currentObjectUrl;
+        imageInput.value = "";
+      });
+
+      videoInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = URL.createObjectURL(file);
+
+        state.mode = "video";
+        replayBtn.classList.remove("subtle");
+        homeFab.classList.remove("hidden");
+        sourceVideo.src = currentObjectUrl;
+        sourceVideo.muted = true;
+        sourceVideo.currentTime = 0;
+        sourceVideo.play().then(() => {
+          showToast("Playing Real-Time ASCII Video");
+        }).catch(() => {
+          showToast("Tap screen to play video");
+        });
+        videoInput.value = "";
+      });
+
+      // Replay / Video Restart
+      replayBtn.addEventListener("click", () => {
+        if (state.mode === "image") {
+          restartImageReveal();
+          showToast("Replaying Reveal Animation");
+        } else if (state.mode === "video") {
+          sourceVideo.currentTime = 0;
+          sourceVideo.play().catch(() => {});
+          showToast("Restarted Video");
+        } else {
+          showToast("Upload an Image or Video first");
+        }
+      });
+
+      // Download 2x PNG
+      document.getElementById("downloadBtn").addEventListener("click", downloadHighResPNG);
+
+      // MediaRecorder Capture
+      let mediaRecorder = null;
+      let recordedChunks = [];
+      let recInterval = null;
+      let recStart = 0;
+
+      const recordBtn = document.getElementById("recordBtn");
+      const recBtnText = document.getElementById("recBtnText");
+      const recBadge = document.getElementById("recBadge");
+      const recTimer = document.getElementById("recTimer");
+
+      function startRecording() {
+        if (typeof MediaRecorder === "undefined" || !mainCanvas.captureStream) {
+          showToast("Recording not supported on this browser");
+          return;
+        }
+        try {
+          if (state.mode === "image") {
+            restartImageReveal();
+          } else if (state.mode === "video" && sourceVideo.paused) {
+            sourceVideo.play().catch(() => {});
+          }
+
+          const stream = mainCanvas.captureStream(30);
+          const mimes = [
+            "video/mp4;codecs=avc1",
+            "video/mp4",
+            "video/webm;codecs=vp9",
+            "video/webm;codecs=vp8",
+            "video/webm"
+          ];
+          const mimeType = mimes.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+
+          recordedChunks = [];
+          mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 6500000 } : undefined);
+          mediaRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+          };
+          mediaRecorder.onstop = () => {
+            const ext = mimeType.includes("mp4") ? "mp4" : "webm";
+            const blob = new Blob(recordedChunks, { type: mimeType || "video/webm" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `DevilRexxx-ascii-video.${ext}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            showToast(`Saved ${ext.toUpperCase()} Video!`);
+          };
+
+          mediaRecorder.start(250);
+          state.isRecording = true;
+          recStart = performance.now();
+          recordBtn.classList.add("recording");
+          recBtnText.textContent = "Stop";
+          recBadge.classList.remove("hidden");
+
+          recInterval = setInterval(() => {
+            const s = Math.floor((performance.now() - recStart) / 1000);
+            recTimer.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+          }, 250);
+
+          showToast("Recording Clean Canvas...");
+        } catch (err) {
+          showToast("Could not start recording");
+        }
+      }
+
+      function stopRecording() {
+        if (mediaRecorder && mediaRecorder.state !== "inactive") {
+          mediaRecorder.stop();
+        }
+        state.isRecording = false;
+        clearInterval(recInterval);
+        recordBtn.classList.remove("recording");
+        recBtnText.textContent = "Rec";
+        recBadge.classList.add("hidden");
+      }
+
+      recordBtn.addEventListener("click", () => {
+        if (state.isRecording) stopRecording();
+        else startRecording();
+      });
+
+      // Settings Popover Controls
+      const settingsPopover = document.getElementById("settingsPopover");
+      const toggleSettings = () => {
+        const isOpen = settingsPopover.classList.toggle("open");
+        settingsPopover.setAttribute("aria-hidden", String(!isOpen));
+      };
+      const closeSettings = () => {
+        settingsPopover.classList.remove("open");
+        settingsPopover.setAttribute("aria-hidden", "true");
+      };
+
+      document.getElementById("settingsBtn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleSettings();
+      });
+      document.getElementById("closeSettingsBtn").addEventListener("click", closeSettings);
+
+      mainCanvas.addEventListener("click", () => {
+        if (settingsPopover.classList.contains("open")) {
+          closeSettings();
+          return;
+        }
+        if (state.mode === "video") {
+          if (sourceVideo.paused) {
+            sourceVideo.play().catch(() => {});
+            showToast("Playing Video");
+          } else {
+            sourceVideo.pause();
+            showToast("Paused Video");
+          }
+        }
+      });
+
+      // Reveal Animation Pills
+      const animChips = document.querySelectorAll(".anim-chip");
+      animChips.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          animChips.forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          state.animStyle = btn.getAttribute("data-anim");
+          if (state.mode === "image") {
+            restartImageReveal();
+            showToast(`Style: ${btn.textContent}`);
+          }
+        });
+      });
+
+      // Sliders
+      const colsSlider = document.getElementById("colsSlider");
+      const colsVal = document.getElementById("colsVal");
+      colsSlider.value = state.cols;
+      colsVal.textContent = state.cols;
+      colsSlider.addEventListener("input", () => {
+        state.cols = parseInt(colsSlider.value, 10);
+        colsVal.textContent = state.cols;
+        if (state.mode === "image") rebuildImageCache();
+      });
+
+      const glowSlider = document.getElementById("glowSlider");
+      const glowVal = document.getElementById("glowVal");
+      glowSlider.addEventListener("input", () => {
+        state.glow = parseFloat(glowSlider.value);
+        glowVal.textContent = state.glow.toFixed(2);
+      });
+
+      const speedSlider = document.getElementById("speedSlider");
+      const speedVal = document.getElementById("speedVal");
+      speedSlider.addEventListener("input", () => {
+        state.speed = parseFloat(speedSlider.value);
+        speedVal.textContent = `${state.speed.toFixed(2)}x`;
+      });
+
+      const contrastSlider = document.getElementById("contrastSlider");
+      const contrastVal = document.getElementById("contrastVal");
+      contrastSlider.addEventListener("input", () => {
+        state.contrast = parseFloat(contrastSlider.value);
+        contrastVal.textContent = state.contrast.toFixed(2);
+        if (state.mode === "image") rebuildImageCache();
+      });
+
+      // Toggles
+      const colorToggle = document.getElementById("colorToggle");
+      colorToggle.addEventListener("click", () => {
+        state.originalColor = !state.originalColor;
+        colorToggle.classList.toggle("on", state.originalColor);
+        colorToggle.setAttribute("aria-checked", String(state.originalColor));
+        if (state.mode === "image") rebuildImageCache();
+      });
+
+      const rippleToggle = document.getElementById("rippleToggle");
+      rippleToggle.addEventListener("click", () => {
+        state.rippleEnabled = !state.rippleEnabled;
+        rippleToggle.classList.toggle("on", state.rippleEnabled);
+        rippleToggle.setAttribute("aria-checked", String(state.rippleEnabled));
+        if (!state.rippleEnabled) ripples.length = 0;
+      });
+
+      const shimmerToggle = document.getElementById("shimmerToggle");
+      shimmerToggle.addEventListener("click", () => {
+        state.shimmerEnabled = !state.shimmerEnabled;
+        shimmerToggle.classList.toggle("on", state.shimmerEnabled);
+        shimmerToggle.setAttribute("aria-checked", String(state.shimmerEnabled));
+      });
+
+      // Return to Home
+      function goHome() {
+        sourceVideo.pause();
+        activeImage = null;
+        imageCache = null;
+        sparks.length = 0;
+        state.mode = "home";
+        state.homeRevealTime = 0;
+        replayBtn.classList.add("subtle");
+        homeFab.classList.add("hidden");
+        closeSettings();
+        showToast("Home — DevilRexxx");
+      }
+
+      homeFab.addEventListener("click", goHome);
+
+      /* ========================================================================
+         12. SAFE INITIALIZATION (MOBILE WEBVIEW + DESKTOP)
+         ======================================================================== */
+      window.addEventListener("resize", resizeCanvas);
+      window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 150));
+
+      window.onload = function () {
+        resizeCanvas();
+        setTimeout(resizeCanvas, 150);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
